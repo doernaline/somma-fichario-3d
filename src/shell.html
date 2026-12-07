@@ -1,0 +1,715 @@
+<title>Fichário Somma 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: palco 3D ocupa a tela; painel de edição à direita (empilhado no celular). Tema claro fixo, paleta institucional Somma. */
+:root {
+  --bg: #F4F1EA;        /* Algodão */
+  --panel: #FBFAF6;
+  --stage: #ECE7DE;
+  --ink: #301D0C;       /* Café */
+  --ink-2: #6E5E50;
+  --ink-3: #9A8C7F;
+  --line: #E2DBCD;
+  --line-2: #D3CABA;
+  --accent: #007791;    /* Céu para texto */
+  --sky: #33AECF;       /* Céu */
+  --sky-soft: #DCEFF4;
+  --warn: #B4532A;
+  --font-ui: "Figtree", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --panel-w: 372px;
+  color-scheme: light;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 14px; line-height: 1.45; overflow: hidden; }
+* { box-sizing: border-box; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+#app { display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w); height: 100%; }
+#stage { position: relative; min-width: 0; background: var(--stage); overflow: hidden; }
+#c { display: block; width: 100%; height: 100%; touch-action: none; }
+
+.hud { position: absolute; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+.hud > * { pointer-events: auto; }
+.hud-top { top: 14px; left: max(14px, env(safe-area-inset-left, 0px)); right: 14px; flex-wrap: wrap; }
+.hud-top .cams { margin-left: auto; }
+.hud-b { bottom: 16px; left: 50%; transform: translateX(-50%); }
+
+.chip-group { display: inline-flex; background: rgba(251,250,246,.92); border: 1px solid var(--line-2); border-radius: 999px; padding: 3px; box-shadow: 0 1px 2px rgba(48,29,12,.06); backdrop-filter: blur(6px); }
+.chip-group button { border: 0; background: transparent; padding: 6px 12px; border-radius: 999px; font-weight: 500; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.chip-group button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+.chip-group button:hover:not([aria-pressed="true"]) { color: var(--ink); }
+
+.open-slider { display: flex; align-items: center; gap: 8px; background: rgba(251,250,246,.92); border: 1px solid var(--line-2); border-radius: 999px; padding: 5px 12px; font-size: 12px; color: var(--ink-2); backdrop-filter: blur(6px); }
+.open-slider input { width: 110px; accent-color: var(--accent); }
+.open-slider output { font-family: var(--font-mono); font-size: 11.5px; min-width: 3.2em; text-align: right; color: var(--ink); }
+
+.pager { display: flex; align-items: center; gap: 4px; background: rgba(251,250,246,.95); border: 1px solid var(--line-2); border-radius: 14px; padding: 4px; box-shadow: 0 2px 10px rgba(48,29,12,.08); backdrop-filter: blur(6px); }
+.pager button { width: 38px; height: 38px; border-radius: 10px; border: 0; background: transparent; font-size: 20px; line-height: 1; color: var(--ink); }
+.pager button:hover:not(:disabled) { background: var(--sky-soft); }
+.pager button:disabled { color: var(--ink-3); cursor: default; }
+.pager .lbl { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; padding: 0 6px; min-width: 300px; font-size: 12.5px; }
+.pager .lbl span:first-child { text-align: right; }
+.pager .lbl .sep { width: 1px; height: 18px; background: var(--line-2); }
+.pager .lbl b { font-weight: 600; }
+
+#loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); font-size: 13px; background: var(--stage); transition: opacity .4s; }
+#loading.done { opacity: 0; pointer-events: none; }
+#toast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 8px 14px; border-radius: 10px; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: calc(100% - 32px); text-align: center; }
+#toast.show { opacity: 1; }
+#diag { position: absolute; left: 14px; right: 14px; bottom: 76px; background: #fff; color: var(--ink); border: 1px solid var(--warn); border-left-width: 4px; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(48,29,12,.12); user-select: text; max-height: 40%; overflow: auto; }
+#diag b { color: var(--warn); }
+#stageNotes { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); width: min(560px, calc(100% - 28px)); display: grid; gap: 8px; z-index: 5; pointer-events: none; }
+#stageNotes > * { pointer-events: auto; }
+#ringWarn { background: #fff; color: var(--ink); border: 1px solid var(--warn); border-left-width: 4px; border-radius: 10px; padding: 9px 12px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(48,29,12,.12); }
+#ringWarn .rw-h { display: flex; align-items: baseline; gap: 8px; }
+#ringWarn .rw-h b { color: var(--warn); }
+#ringWarn .rw-h span { color: var(--ink-3); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ringWarn .rw-x { border: 0; background: none; color: var(--ink-3); font-size: 13px; cursor: pointer; padding: 0 2px; }
+#ringWarn ul { margin: 4px 0 0; padding-left: 18px; }
+#ringWarn li + li { margin-top: 2px; }
+#gpuNote { background: #fff; color: var(--ink); border: 1px solid var(--line, #ddd); border-left: 4px solid var(--accent, #33AECF); border-radius: 10px; padding: 9px 12px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(48,29,12,.12); }
+#gpuNote button { margin-left: 6px; font: inherit; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+#diag code { font-family: var(--font-mono); font-size: 11px; white-space: pre-wrap; word-break: break-word; display: block; margin-top: 4px; color: var(--ink-2); }
+
+/* Painel */
+#panel { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.p-head { padding: 18px 18px 14px max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+.p-head h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+.p-head .sub { color: var(--ink-2); font-size: 12.5px; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+.status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+.status.ok::before { background: #3E9B6A; }
+.status.temp::before { background: var(--warn); }
+
+details.sec { border-bottom: 1px solid var(--line); }
+details.sec > summary { list-style: none; padding: 14px 18px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; cursor: pointer; font-weight: 600; font-size: 14.5px; }
+details.sec > summary::-webkit-details-marker { display: none; }
+details.sec > summary .meta { font-family: var(--font-mono); font-weight: 400; font-size: 11px; color: var(--ink-3); }
+details.sec > summary::after { content: "+"; font-weight: 400; color: var(--ink-3); margin-left: auto; }
+details.sec[open] > summary::after { content: "–"; }
+details.sec > summary .meta { margin-left: auto; }
+details.sec > summary::after { margin-left: 8px; }
+.sec-body { padding: 0 18px 18px; display: grid; gap: 12px; }
+.hint { font-size: 12px; color: var(--ink-2); margin: 0; }
+.hint.mono { font-family: var(--font-mono); font-size: 11px; }
+
+.btn { border: 1px solid var(--line-2); background: #fff; border-radius: 9px; padding: 7px 12px; font-size: 13px; font-weight: 500; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.btn.primary:hover { background: #4a3220; color: var(--panel); }
+.btn.danger:hover { border-color: var(--warn); color: var(--warn); }
+.btn:disabled { opacity: .45; cursor: default; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.icon-btn { width: 28px; height: 28px; border: 1px solid transparent; background: transparent; border-radius: 7px; color: var(--ink-2); font-size: 14px; line-height: 1; display: inline-grid; place-items: center; }
+.icon-btn:hover:not(:disabled) { background: #fff; border-color: var(--line-2); color: var(--ink); }
+.icon-btn:disabled { opacity: .3; cursor: default; }
+
+/* Kits de capa interna */
+.kit-list { display: grid; gap: 6px; }
+.kit { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; text-align: left; width: 100%; }
+.kit[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.kit .th { width: 34px; height: 46px; border-radius: 3px; background: var(--line) center/cover no-repeat; }
+.kit .nm { font-weight: 600; font-size: 13.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kit .tag { font-size: 11px; color: var(--ink-3); }
+.kit-edit { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.kit-edit input[type=text] { width: 100%; border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 10px; background: #fff; }
+.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.slot { display: grid; gap: 4px; min-width: 0; }
+.slot .cap { font-size: 11.5px; font-weight: 600; color: var(--ink-2); display: flex; justify-content: space-between; gap: 6px; }
+.slot .cap small { font-weight: 400; color: var(--ink-3); font-family: var(--font-mono); font-size: 10.5px; }
+.drop { position: relative; display: block; aspect-ratio: 145 / 200; border: 1px dashed var(--line-2); border-radius: 6px; background: #fff center/cover no-repeat; cursor: pointer; overflow: hidden; }
+.drop.page { aspect-ratio: 140 / 195; }
+.drop.page.aba { aspect-ratio: 140 / 240; }
+.aba-check { font-size: 12px; }
+.drop:hover, .drop.over { border-color: var(--accent); }
+.drop .ph { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-size: 11px; color: var(--ink-3); padding: 6px; }
+.drop.has .ph { display: none; }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.drop .x { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 6px; border: 0; background: rgba(48,29,12,.72); color: #fff; font-size: 12px; display: none; }
+.drop.has .x { display: grid; place-items: center; }
+.drop .busy { position: absolute; inset: 0; background: rgba(255,255,255,.75); display: none; place-items: center; font-size: 11px; color: var(--ink-2); }
+.drop.loading .busy { display: grid; }
+
+/* Folhas */
+.sheet-list { display: grid; gap: 8px; }
+.sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; align-items: start; }
+.sheet.cur { border-color: var(--accent); }
+.sheet .num { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; }
+.sheet .num .goto { border: 0; background: none; color: var(--accent); font-size: 12px; font-weight: 600; padding: 0; }
+.sheet .num { gap: 8px; }
+.sheet .num .n { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); min-width: 1.6em; }
+.sheet-name { flex: 1; min-width: 0; border: 1px solid transparent; border-radius: 7px; padding: 4px 7px; background: transparent; font-weight: 600; font-size: 13px; }
+.sheet-name:hover { border-color: var(--line-2); }
+.sheet-name:focus { border-color: var(--accent); background: #fff; outline: none; }
+.sheet-name::placeholder { color: var(--ink-3); font-weight: 500; }
+.sheet .tools { display: flex; gap: 0; flex: none; }
+.sheet .face-l { font-size: 10.5px; color: var(--ink-3); text-align: center; }
+.sheet-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.sheet-bar:empty { display: none; }
+.sheet-seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 999px; padding: 2px; background: #fff; }
+.sheet-seg button { border: 0; background: transparent; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.sheet-seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+.btn.small { padding: 5px 10px; font-size: 12px; }
+.sheet-opts { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.cop-l { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); }
+.cop-ctl { display: inline-flex; align-items: center; border: 1px solid var(--line-2); border-radius: 8px; background: #fff; }
+.cop-ctl .icon-btn { width: 24px; height: 24px; font-size: 14px; }
+.cop-ctl input { width: 30px; border: 0; text-align: center; font: 600 12px var(--font-mono); background: transparent; -moz-appearance: textfield; padding: 0; }
+.cop-ctl input::-webkit-inner-spin-button, .cop-ctl input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.org-hint { margin: 0 0 2px; }
+.srow { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 12.5px; }
+.srow.cur { border-color: var(--accent); }
+.srow.dragging { box-shadow: 0 6px 18px rgba(48,29,12,.18); border-color: var(--ink-2); position: relative; z-index: 2; }
+.srow .drag { flex: none; width: 26px; height: 32px; border: 0; background: transparent; color: var(--ink-3); font-size: 17px; cursor: grab; touch-action: none; border-radius: 6px; }
+.srow .drag:hover, .srow .drag:focus-visible { background: var(--bg); color: var(--ink); }
+.srow.dragging .drag { cursor: grabbing; }
+.srow .th2 { flex: none; width: 23px; height: 32px; border-radius: 3px; background: var(--bg) center / cover no-repeat; box-shadow: 0 0 0 1px var(--line); }
+.srow .snm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.srow .snm .n { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); margin-right: 6px; font-weight: 500; }
+.srow .snm small { color: var(--ink-3); font-weight: 500; }
+.srow .goto { flex: none; border: 0; background: none; color: var(--accent); font-size: 12px; font-weight: 600; padding: 0 2px; }
+.cop { font-size: 11px; color: var(--ink-3); font-weight: 500; }
+.example-note { border: 1px dashed var(--line-2); border-radius: 10px; padding: 10px 12px; font-size: 12px; color: var(--ink-2); background: var(--bg); }
+
+/* Argolas e PP */
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line-2); }
+.sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.sw-custom { position: relative; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px var(--line-2); background: conic-gradient(#EB070A, #FAC208, #0FA007, #11A7B7, #284D9D, #B04D9F, #EB070A); }
+.sw-custom input { position: absolute; inset: -6px; width: 40px; height: 40px; opacity: 0; cursor: pointer; }
+.field { display: grid; gap: 6px; }
+.field > label, .field > .lab { font-size: 12.5px; font-weight: 600; display: flex; justify-content: space-between; }
+.field output { font-family: var(--font-mono); font-weight: 400; font-size: 11.5px; color: var(--ink-2); }
+.field input[type=range] { width: 100%; accent-color: var(--accent); }
+.check { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; }
+.vis-list { display: grid; gap: 2px; margin-bottom: 10px; }
+.vis-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; }
+.vis-solo { border: 0; background: none; color: var(--accent); font: 600 12px var(--font, inherit); cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+.vis-solo:hover, .vis-solo:focus-visible { background: var(--bg); }
+select { border: 1px solid var(--line-2); border-radius: 8px; padding: 6px 8px; background: #fff; }
+.sel { flex: 1 1 120px; min-width: 0; font-size: 13px; }
+.comp-list { display: grid; gap: 4px; }
+.comp-row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid var(--line-2); border-radius: 9px; background: #fff; cursor: pointer; }
+.comp-row.sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.comp-nome { flex: 1 1 auto; font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comp-tag { font-size: 11px; color: var(--ink-2); font-family: var(--font-mono); }
+.comp-tag.warn { color: var(--warn); }
+.cena-row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid var(--line-2); border-radius: 9px; background: #fff; flex-wrap: wrap; }
+.cena-row.sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.cena-row .comp-nome { flex: 1 1 110px; }
+.cena-row .comp-nome small { display: block; font-size: 10.5px; color: var(--ink-3); font-family: var(--font-mono); }
+.cena-mini { width: 54px; height: 36px; object-fit: cover; border-radius: 5px; border: 1px solid var(--line-2); background: var(--paper-2); flex: 0 0 auto; }
+.cena-mini.vazia { display: inline-block; }
+.vistas { display: flex; flex-wrap: wrap; gap: 5px; }
+.vista { display: inline-flex; align-items: stretch; border: 1px solid var(--line-2); border-radius: 999px; overflow: hidden; background: #fff; }
+.vista button { border: 0; background: none; font: inherit; font-size: 12px; padding: 4px 4px 4px 11px; cursor: pointer; color: var(--ink-1); }
+.vista button.x { padding: 4px 9px 4px 4px; color: var(--ink-3); font-size: 13px; line-height: 1; }
+.vista button:hover { color: var(--accent); }
+.comp-edit { display: grid; gap: 10px; padding: 10px; border: 1px solid var(--line-2); border-radius: 11px; background: var(--bg); }
+.num-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.num-grid label { display: grid; gap: 3px; font-size: 11px; color: var(--ink-2); }
+.pac-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 4px; padding: 6px 8px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line-2); }
+.pac-tag { color: var(--accent); }
+.tira { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 2px 10px; }
+.pg { display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; width: 52px; }
+.pg-th { display: block; width: 52px; height: 72px; border-radius: 5px; border: 1px solid var(--line-2); background: #fff center/cover no-repeat; position: relative; }
+.pg.sel .pg-th { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.pg.fora .pg-th { opacity: .45; }
+.pg-n { font-size: 10px; color: var(--ink-3); font-family: var(--font-mono); line-height: 1; }
+.pg.sel .pg-n { color: var(--accent); font-weight: 600; }
+.pg-c { position: absolute; right: 2px; bottom: 2px; font-style: normal; font-size: 9px; background: rgba(0,0,0,.6); color: #fff; border-radius: 3px; padding: 0 3px; }
+.pg-th.mais { display: grid; place-items: center; font-size: 22px; color: var(--ink-3); border-style: dashed; background: var(--paper-2); }
+.pg:hover .pg-th { border-color: var(--accent); }
+.pac-head { flex-wrap: wrap; row-gap: 5px; }
+.fich-box { border: 1px solid var(--line-2); border-radius: 10px; padding: 9px; background: var(--paper-2); }
+.pac-on { font-size: 11.5px; }
+.fora-pac { color: var(--ink-3); font-size: 11px; }
+.org-sep { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); padding: 8px 2px 3px; border-top: 1px solid var(--line-2); margin-top: 4px; }
+.org-sep:first-of-type { border-top: 0; margin-top: 0; }
+.up-lab { position: relative; overflow: hidden; }
+.up-lab input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pac-cor { width: 26px; height: 22px; padding: 0; border: 1px solid var(--line-2); border-radius: 5px; background: none; cursor: pointer; flex: 0 0 auto; }
+.pac-head.solto { background: transparent; border-style: dashed; }
+.pac-nome { flex: 1 1 120px; min-width: 0; border: 0; background: transparent; font: inherit; font-weight: 600; font-size: 13px; padding: 2px 4px; border-radius: 6px; }
+.pac-nome:focus { background: #fff; outline: 1px solid var(--accent); }
+.pac-nome-fixo { flex: 1 1 auto; font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 2px 4px; }
+.pac-n { font-size: 11px; color: var(--ink-2); font-family: var(--font-mono); white-space: nowrap; }
+.pac-sel { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ink-2); }
+.pac-sel select { font-size: 11.5px; padding: 3px 5px; max-width: 130px; }
+.goto.fora { font-size: 11px; color: var(--ink-2); font-family: var(--font-mono); opacity: .7; }
+.item-row { display: flex; gap: 5px; flex-wrap: wrap; }
+.drop.item { position: relative; width: 34px; height: 47px; border-radius: 6px; background-size: cover; background-position: center; }
+.sel.mini { flex: 0 0 auto; font-size: 11px; padding: 3px 6px; max-width: 160px; }
+.drop.item .ph { font-size: 9px; line-height: 1.1; }
+.drop.item .x { width: 15px; height: 15px; font-size: 9px; }
+/* Componentes especiais: faixa horizontal, bem mais baixa que o cartão de folha comum */
+.sheet.esp { padding-bottom: 8px; }
+.esp-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 0 2px; }
+.esp-th { flex: 0 0 34px; height: 47px; border-radius: 6px; border: 1px solid var(--line-2); background-size: cover; background-position: center; background-color: #DCE6EC; }
+.esp-mid { flex: 1 1 120px; min-width: 0; display: grid; gap: 4px; }
+.esp-row .face-l { text-align: left; }
+.esp-row .face-l { font-size: 11px; }
+.seg.mini button { font-size: 11px; padding: 3px 7px; }
+.esp-row .check { font-size: 11.5px; }
+.esp-row .cop-l { font-size: 11px; }
+.guia-card { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border: 1px solid var(--line-2); border-radius: 11px; background: #fff; }
+.guia-th { flex: 0 0 56px; height: 78px; border-radius: 6px; border: 1px solid var(--line-2); background-size: cover; background-position: center; background-color: #9fc4d8; }
+.guia-info { flex: 1 1 auto; min-width: 0; display: grid; gap: 6px; }
+.guia-info .hint { margin: 0; }
+.num-grid input { width: 100%; border: 1px solid var(--line-2); border-radius: 7px; padding: 5px 6px; font-size: 12.5px; font-family: var(--font-mono); }
+.sw.grad { border-radius: 8px; width: 34px; }
+.color-in { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; border: 1px solid var(--line-2); background: #fff; border-radius: 9px; padding: 4px 10px 4px 4px; cursor: pointer; }
+.color-in input { width: 26px; height: 26px; border: 0; padding: 0; background: none; cursor: pointer; }
+details.upl > summary { list-style: none; display: inline-block; cursor: pointer; }
+details.upl > summary::-webkit-details-marker { display: none; }
+.upl-body { display: grid; gap: 8px; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.upl-body input[type=text] { border: 1px solid var(--line-2); border-radius: 8px; padding: 7px 10px; background: #fff; }
+.field > label.check { justify-content: flex-start; font-weight: 400; font-size: 13px; }
+.file-in { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; }
+.file-in input { font-size: 12px; font-weight: 400; }
+.seri { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.seri .drop { aspect-ratio: 364 / 210; }
+
+.specs { width: 100%; border-collapse: collapse; font-size: 12px; }
+.specs td { padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.specs td:last-child { text-align: right; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-2); padding-left: 10px; }
+.specs tr:last-child td { border-bottom: 0; }
+
+@media (max-width: 860px) {
+  body { overflow: auto; }
+  #app { grid-template-columns: 1fr; grid-template-rows: 58vh auto; height: auto; min-height: 100%; }
+  #stage { height: 58vh; }
+  #panel { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+  .pager .lbl { min-width: 0; font-size: 11.5px; }
+  .hud-b { left: 12px; right: 12px; transform: none; justify-content: center; }
+  .pager { max-width: 100%; }
+  .open-slider input { width: 80px; }
+  details.sec > summary, .sec-body, .p-head { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div id="app">
+  <section id="stage" aria-label="Visualização 3D do fichário">
+    <div id="stageNotes"></div>
+    <canvas id="c"></canvas>
+    <div class="hud hud-top">
+      <div class="chip-group" role="group" aria-label="Estado do fichário">
+        <button id="btnOpen" aria-pressed="true">Aberto</button>
+        <button id="btnClosed" aria-pressed="false">Fechado</button>
+      </div>
+      <label class="open-slider" for="foldRange">Abertura
+        <input id="foldRange" type="range" min="0" max="1000" value="1000">
+        <output id="foldOut">180°</output>
+      </label>
+      <div class="chip-group cams" role="group" aria-label="Câmera">
+        <button data-cam="persp" aria-pressed="true">Perspectiva</button>
+        <button data-cam="frente" aria-pressed="false">Frente</button>
+        <button data-cam="top" aria-pressed="false">Cima</button>
+        <button data-cam="spine" aria-pressed="false">Lombada</button>
+        <button data-cam="under" aria-pressed="false">Por baixo</button>
+      </div>
+    </div>
+    <div class="hud hud-b">
+      <div class="pager">
+        <button id="prev" aria-label="Dupla anterior">‹</button>
+        <div class="lbl" aria-live="polite"><span id="lblL">Guarda da capa</span><span class="sep"></span><span id="lblR">Folha 1 · frente</span></div>
+        <button id="next" aria-label="Próxima dupla">›</button>
+      </div>
+    </div>
+    <div id="toast" role="status"></div>
+    <div id="loading">Montando o fichário…</div>
+    <div id="diag" role="alert" hidden></div>
+  </section>
+
+  <aside id="panel" aria-label="Edição do fichário">
+    <div class="p-head">
+      <h1>Fichário Somma · Protótipo 2</h1>
+      <div class="sub">Gire com o mouse ou o dedo, role para aproximar. Clique numa folha para virar.</div>
+      <span id="status" class="status">Conectando…</span>
+    </div>
+
+    <details class="sec" open>
+      <summary>Fundo</summary>
+      <div class="sec-body">
+        <div class="swatches" id="bgPresets"></div>
+        <label class="check"><input type="checkbox" id="bgGrad"> Gradiente</label>
+        <div class="row bg-colors">
+          <label class="color-in"><input type="color" id="bg1"><span id="bg1Lab">Cor de cima</span></label>
+          <label class="color-in" id="bg2Wrap"><input type="color" id="bg2"><span>Cor de baixo</span></label>
+        </div>
+        <p class="hint">Um fundo com cor ou gradiente ajuda a enxergar o PP transparente.</p>
+        <label class="check"><input type="checkbox" id="cicOn"> Ciclorama (parede curva de estúdio)</label>
+        <div id="cicCorWrap" hidden>
+          <div class="swatches" id="cicSw"></div>
+          <label class="color-in"><input type="color" id="cicCor"><span>Cor do ciclorama</span></label>
+          <button class="btn small" id="cicCorOff" type="button">Usar as cores do fundo</button>
+        </div>
+        <p class="hint">O ciclorama é uma parede de verdade na cena, então ela recebe a luz e ganha a queda de claro para escuro que faz a imagem parecer feita em estúdio. Sem ele o fundo é uma cor chapada atrás da peça.</p>
+        <div class="field">
+          <span class="lab">Textura da mesa</span>
+          <div class="chip-group" id="texChips" role="group" aria-label="Textura da mesa"></div>
+        </div>
+        <div class="field">
+          <span class="lab">Cor de corte do papel</span>
+          <div class="swatches" id="corteSw"></div>
+          <label class="color-in"><input type="color" id="corCorte"><span>Cor do corte</span></label>
+          <p class="hint">É a cor da lateral da pilha de folhas. Natural é o papel sem pintura; as outras simulam corte pintado.</p>
+        </div>
+        <div id="texCorWrap" hidden>
+          <div class="swatches" id="texSw"></div>
+          <label class="color-in"><input type="color" id="texCor"><span>Cor da mesa</span></label>
+        </div>
+      </div>
+    </details>
+
+    <details class="sec" open>
+      <summary>Capa interna</summary>
+      <div class="sec-body">
+        <p class="hint">Cada kit tem a capa e a contracapa, com a arte de fora (vista através do PP) e a arte de guarda (vista com o fichário aberto).</p>
+        <div id="kitList" class="kit-list"></div>
+        <details class="upl"><summary class="btn">Detalhes do kit</summary><div id="kitEdit"></div></details>
+        <div class="field">
+          <label for="fold">Dobra da arte de fora na guarda <output id="foldMm"></output></label>
+          <input type="range" id="fold" min="0" max="8" step="0.5">
+        </div>
+        <div class="row"><button class="btn" id="addKit">+ Novo kit</button></div>
+      </div>
+    </details>
+
+    <details class="sec" open>
+      <summary>Fichários salvos</summary>
+      <div class="sec-body">
+        <div id="fichList" class="comp-list"></div>
+        <div class="row">
+          <input type="text" id="ficNome" class="sel" placeholder="Nome do fichário" maxlength="40" aria-label="Nome do fichário">
+          <button class="btn" id="ficSalvar" type="button">Salvar este</button>
+        </div>
+        <div class="row"><button class="btn small" id="ficExport" type="button">Exportar em JSON para o site</button></div>
+      </div>
+    </details>
+
+    <details class="sec" open>
+      <summary>Folhas</summary>
+      <div class="sec-body">
+        <span id="sheetMeta" hidden></span>
+        <div id="bibBox"></div>
+        <input type="file" id="multiIn" accept="image/*" multiple hidden>
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>Argolas</summary>
+      <div class="sec-body">
+        <div class="field">
+          <div class="chip-group" id="ringAlvo" role="group" aria-label="Qual argola">
+            <button type="button" data-ring="all" aria-pressed="true">Todas</button>
+            <button type="button" data-ring="0">1</button>
+            <button type="button" data-ring="1">2</button>
+            <button type="button" data-ring="2">3</button>
+          </div>
+          <div class="swatches" id="ringSw"></div>
+        </div>
+        
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>Chaveiro</summary>
+      <div class="sec-body">
+        <label class="check"><input type="checkbox" id="chavShow"> Mostrar chaveiro</label>
+        <div id="chavBody" class="sec-body" style="padding:0">
+          <div class="field">
+            <span class="lab">Forma</span>
+            <div class="chip-group" id="chavForma" role="group" aria-label="Forma do pingente"></div>
+          </div>
+          <div class="field">
+            <span class="lab">Estilo</span>
+            <div class="chip-group" id="chavEstilo" role="group" aria-label="Estilo do pingente"></div>
+          </div>
+          <div class="field"><span class="lab">Cor</span><div class="swatches" id="chavSw"></div></div>
+          <div class="row"><button class="btn small" id="chavRot" type="button">Girar 90°</button></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>Capa externa</summary>
+      <div class="sec-body">
+        <div class="field">
+          <label for="frost">Fosco <output id="frostOut"></output></label>
+          <input type="range" id="frost" min="0" max="100">
+        </div>
+        <div class="field">
+          <label for="milk">Leitoso <output id="milkOut"></output></label>
+          <input type="range" id="milk" min="0" max="100">
+        </div>
+        <div class="field">
+          <label class="check"><input type="checkbox" id="lombAuto" checked> Lombada automática</label>
+          <div id="lombWrap" hidden><label for="lomb">Largura da lombada <output id="lombOut"></output></label><input type="range" id="lomb" min="38" max="90" step="1"></div>
+        </div>
+        <div class="field">
+          <span class="lab">Serigrafia <output id="planOut">planificada 368 × 210 mm</output></span>
+          <div class="seri">
+            <label class="drop" id="seriDrop"><span class="ph">Enviar arte da serigrafia (vista de fora: contracapa à esquerda, capa à direita). PNG com transparência.</span><input type="file" accept="image/*" id="seriIn"><button class="x" type="button" id="seriClear" aria-label="Remover serigrafia">✕</button><span class="busy">Enviando…</span></label>
+          </div>
+          <label class="check"><input type="checkbox" id="seriWhite"> Tratar branco como transparente</label>
+          <label class="field-inline">Cor da serigrafia
+            <select id="seriCor" class="sel" aria-label="Cor da serigrafia">
+              <option value="arte">Cores da arte</option>
+              <option value="prata">Prata (metálica)</option>
+              <option value="preto">Preto</option>
+              <option value="branco">Branco</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>Elástico</summary>
+      <div class="sec-body">
+        <label class="check"><input type="checkbox" id="elastic" checked> Mostrar elástico</label>
+        <div class="field" id="elasticField"><span class="lab">Cor</span><div class="swatches" id="elasticSw"></div></div>
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>Visibilidade <span class="meta" id="visMeta">tudo visível</span></summary>
+      <div class="sec-body">
+        <div id="visList" class="vis-list"></div>
+        <div class="row"><button class="btn" id="visAll" type="button">Mostrar tudo</button></div>
+        <p class="hint">Para fotografar peças separadas. Só muda esta tela: a montagem salva continua igual. O PNG e o .glb saem só com o que está visível.</p>
+      </div>
+    </details>
+
+    <details class="sec" id="secComp">
+      <summary>Composição <span class="meta" id="compMeta">desligada</span></summary>
+      <div class="sec-body">
+        <p class="hint">Cada peça no palco é uma cópia congelada do fichário salvo: não muda junto com a edição.</p>
+        <div class="field">
+          <span class="lab">Cenas salvas</span>
+          <div id="cenaList" class="comp-list"></div>
+          <div class="row">
+            <input type="text" id="cenaNome" class="sel" placeholder="Nome da cena" maxlength="40" aria-label="Nome da cena">
+            <button class="btn" id="cenaSave" type="button">Salvar como nova</button>
+          </div>
+          <div class="row">
+            <button class="btn small" id="cenaUpd" type="button" disabled>Atualizar esta cena</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="compOn"> Montar composição</label>
+        <div id="compBox" hidden>
+          <div class="row">
+            <select id="compTipo" class="sel" aria-label="Peça"></select>
+            <select id="compCombo" class="sel" aria-label="Combinação"></select>
+          </div>
+          <div class="row">
+            <select id="compFolha" class="sel" aria-label="Qual folha" hidden></select>
+            <select id="compGuiaV" class="sel" aria-label="Versão da página guia" hidden><option value="translucido">Translúcida</option><option value="branco">Branca</option></select>
+            <select id="compAdesivo" class="sel" aria-label="Qual adesivo" hidden></select>
+            <select id="compPacote" class="sel" aria-label="Qual pacote" hidden></select>
+            <button class="btn primary" id="compAdd" type="button">Adicionar ao palco</button>
+          </div>
+          <p class="hint" id="compBusy" hidden>Montando as peças…</p>
+          <div id="compList" class="comp-list"></div>
+          <div id="compEdit" class="comp-edit" hidden>
+            <div class="row" id="compAbRow">
+              <select id="compAb" class="sel" aria-label="Abertura desta peça">
+                <option value="">Abertura da combinação</option>
+                <option value="f">Fechado</option>
+                <option value="a">Aberto</option>
+                <option value="p">Ângulo livre</option>
+              </select>
+              <input type="number" id="compPag" min="1" step="1" aria-label="Aberto na folha" hidden>
+            </div>
+            <div class="row" id="compAngRow" hidden>
+              <label for="compAng" class="sub">Abertura</label>
+              <input type="range" id="compAng" min="0" max="180" step="1" value="180" aria-label="Ângulo de abertura desta peça">
+              <output id="compAngOut">180°</output>
+            </div>
+            <label class="check" title="Apoia a peça nas folhas, com a capa virada para cima"><input type="checkbox" id="compVirado"> De cabeça para baixo</label>
+            <div class="row">
+              <div class="chip-group" role="group" aria-label="Alça">
+                <button type="button" data-tmode="translate" aria-pressed="true">Mover</button>
+                <button type="button" data-tmode="rotate">Girar</button>
+              </div>
+              <button class="btn small" id="compGround" type="button">Apoiar no chão</button>
+            </div>
+            <label class="check"><input type="checkbox" id="compAssentar" checked> Assentar na mesa ao girar</label>
+            <div class="num-grid">
+              <label>Esq./dir. <input type="number" data-t="x" step="5"></label>
+              <label>Altura <input type="number" data-t="y" step="5"></label>
+              <label>Frente/fundo <input type="number" data-t="z" step="5"></label>
+              <label>Tombar <input type="number" data-t="rx" step="5"></label>
+              <label>Girar <input type="number" data-t="ry" step="5"></label>
+              <label>Inclinar <input type="number" data-t="rz" step="5"></label>
+            </div>
+            <p class="hint">Com a peça selecionada, as setas do teclado movem 5 mm (1 mm com Shift). Cima e baixo vão para o fundo e para a frente; com Alt, sobem e descem.</p>
+            <div class="row">
+              <button class="btn small" data-pose="pe" type="button">Em pé</button>
+              <button class="btn small" data-pose="deitado" type="button">Deitado</button>
+              <button class="btn small" data-pose="inclinado" type="button">Inclinado</button>
+              <button class="btn small" data-pose="virado" type="button">De costas</button>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn" id="compUndo" type="button" title="Ctrl+Z">Desfazer</button>
+            <button class="btn" id="compRedo" type="button" title="Ctrl+Shift+Z">Refazer</button>
+            <button class="btn" id="compFit" type="button">Enquadrar tudo</button>
+            <button class="btn" id="compRebake" type="button">Remontar peças</button>
+          </div>
+          <div class="row">
+            <button class="btn" id="compAssentarTodas" type="button">Assentar todas na mesa</button>
+            <button class="btn" id="compEnfileirar" type="button">Enfileirar</button>
+          </div>
+          <label class="check" title="Deixa o fichário em edição aparecendo junto com o palco"><input type="checkbox" id="compVerVivo"> Mostrar também o fichário em edição</label>
+          <p class="hint">Clique numa peça na tela para selecionar e arraste a alça. Medidas em mm, giros em graus. Enquanto o palco está ligado, o fichário em edição fica escondido: desligue para voltar a mexer nele. Para baixar, use Exportar (o PNG com fundo transparente sai pronto para o Photoshop).</p>
+        </div>
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>Vistas</summary>
+      <div class="sec-body">
+        <div class="chip-group" role="group" aria-label="Câmera">
+          <button type="button" data-cam="persp" aria-pressed="true">Perspectiva</button>
+          <button type="button" data-cam="frente" aria-pressed="false">Frente</button>
+          <button type="button" data-cam="top" aria-pressed="false">Cima</button>
+          <button type="button" data-cam="spine" aria-pressed="false">Lombada</button>
+          <button type="button" data-cam="under" aria-pressed="false">Por baixo</button>
+        </div>
+        <div class="row">
+          <input type="text" id="vistaNome" class="sel" placeholder="Nome da vista" maxlength="30" aria-label="Nome da vista">
+          <button class="btn" id="vistaSave" type="button">Guardar esta vista</button>
+        </div>
+        <div id="vistaList" class="vistas"></div>
+        <div class="field">
+          <span class="lab">Distância focal</span>
+          <div class="chip-group" id="focoChips" role="group" aria-label="Distância focal">
+            <button type="button" data-foco="28">28 mm</button>
+            <button type="button" data-foco="45" aria-pressed="true">45 mm</button>
+            <button type="button" data-foco="85">85 mm</button>
+            <button type="button" data-foco="135">135 mm</button>
+            <button type="button" data-foco="400">Técnica</button>
+          </div>
+          <p class="hint">Focal curta exagera a perspectiva, focal longa achata. "Técnica" é quase ortográfica, para a vista com medidas. A peça continua do mesmo tamanho ao trocar.</p>
+        </div>
+
+        <label class="open-slider" for="expl">Separar as peças
+          <input id="expl" type="range" min="0" max="160" step="1" value="0">
+          <output id="explOut">0 mm</output>
+        </label>
+        <p class="hint">A vista explodida afasta as camadas na ordem de montagem: capa externa, capas internas, folhas, argolas. É a imagem que mostra o fichário como sistema e não como objeto. Se as peças saírem do quadro, clique numa das vistas acima para reenquadrar. <button type="button" class="btn small" id="explZero">Juntar tudo</button></p>
+        <p class="hint">Uma vista guarda a posição exata da câmera. Use a mesma vista em todas as imagens de uma página do relatório: é a repetição do enquadramento que faz o conjunto parecer uma série.</p>
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>Renderizar</summary>
+      <div class="sec-body">
+        <div class="field">
+          <span class="lab">Luz</span>
+          <div class="chip-group" id="luzChips" role="group" aria-label="Luz">
+            <button type="button" data-luz="estudio" aria-pressed="true">Estúdio</button>
+            <button type="button" data-luz="janela">Janela</button>
+            <button type="button" data-luz="suave">Suave</button>
+            <button type="button" data-luz="dura">Dura</button>
+          </div>
+        </div>
+        <div class="field"><label for="luzInt">Intensidade <output id="luzIntOut"></output></label><input type="range" id="luzInt" min="0" max="300" step="5"></div>
+        <div class="field"><label for="luzAng">Ângulo <output id="luzAngOut"></output></label><input type="range" id="luzAng" min="0" max="360" step="2"></div>
+        <div class="field"><label for="luzAlt">Altura <output id="luzAltOut"></output></label><input type="range" id="luzAlt" min="2" max="89" step="1"></div>
+        <div class="field"><label for="luzSom">Suavidade da sombra <output id="luzSomOut"></output></label><input type="range" id="luzSom" min="0" max="24" step="1"></div>
+        <div class="field"><label for="brilho">Exposição <output id="brilhoOut">85%</output></label><input type="range" id="brilho" min="40" max="140" step="5"></div>
+        <div class="field"><label for="imgCon">Contraste <output id="imgConOut"></output></label><input type="range" id="imgCon" min="50" max="160" step="1"></div>
+        <div class="field"><label for="imgSat">Saturação <output id="imgSatOut"></output></label><input type="range" id="imgSat" min="0" max="200" step="1"></div>
+        <div class="row"><button class="btn small" id="luzReset" type="button">voltar ao padrão</button></div>
+        <div class="field">
+          <span class="lab">Tamanho</span>
+          <div class="chip-group" id="expRes" role="group" aria-label="Tamanho da imagem">
+            <button type="button" data-res="0" aria-pressed="true">Tela</button>
+            <button type="button" data-res="2048">2K</button>
+            <button type="button" data-res="3840">4K</button>
+          </div>
+          <p class="hint" id="expResHint"></p>
+        </div>
+        <div class="field">
+          <span class="lab">Proporção</span>
+          <div class="chip-group" id="expProp" role="group" aria-label="Proporção da imagem">
+            <button type="button" data-prop="atual" aria-pressed="true">Tela</button>
+            <button type="button" data-prop="1:1">1:1</button>
+            <button type="button" data-prop="4:5">4:5</button>
+            <button type="button" data-prop="4:3">4:3</button>
+            <button type="button" data-prop="3:4">3:4</button>
+            <button type="button" data-prop="16:9">16:9</button>
+            <button type="button" data-prop="9:16">9:16</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="expCentro" checked> Centralizar o fichário</label>
+        <label class="check"><input type="checkbox" id="expTransp"> Fundo transparente</label>
+        <div class="row"><button class="btn primary" id="expPng">Imagem PNG</button></div>
+        <div class="field">
+          <span class="lab">Animação</span>
+          <div class="chip-group" id="animChips" role="group" aria-label="Animação">
+            <button type="button" data-anim="giro" aria-pressed="true">Giro 360°</button>
+            <button type="button" data-anim="abrir">Abrir</button>
+            <button type="button" data-anim="folhear">Folhear</button>
+            <button type="button" data-anim="montagem">Montagem</button>
+          </div>
+          <div class="chip-group" id="giroPoseRow" role="group" aria-label="Posição do fichário no giro" style="margin-top:6px">
+            <button type="button" data-pose3="deitado" aria-pressed="true">deitado na mesa</button>
+            <button type="button" data-pose3="pe">em pé</button>
+          </div>
+          <div class="row"><button class="btn" id="animPng">PNG em zip</button><button class="btn" id="animWebm">vídeo MP4</button></div>
+        </div>
+        <div class="row">
+          <button class="btn" id="expVistas">Todas as vistas</button>
+          <button class="btn" id="expPecas">Uma imagem de cada peça</button>
+        </div>
+        <div class="row">
+          <button class="btn" id="expProf">Mapa de profundidade</button>
+          <button class="btn" id="expGlb">Modelo .glb</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="sec">
+      <summary>Medidas usadas</summary>
+      <div class="sec-body">
+        <table class="specs">
+          <tr><td>Capa externa planificada</td><td id="specPlan">368 × 210</td></tr>
+          <tr><td>Capa e contracapa</td><td>165 × 210, raio 7</td></tr>
+          <tr><td>Lombada, 2 vincos</td><td id="specSpine">38 × 210</td></tr>
+          <tr><td>Furos da lombada</td><td id="specHoles">6 × Ø6 · 8,5 da borda, 21 entre centros</td></tr>
+          <tr><td>Altura dos furos</td><td>35 / 105 / 175</td></tr>
+          <tr><td>Elástico</td><td>entalhes e furos Ø4 a 22</td></tr>
+          <tr><td>Furo de chaveiro</td><td>Ø4 a 16 do topo</td></tr>
+          <tr><td>Capa interna, 1 mm</td><td>145 × 200, furos a 10</td></tr>
+          <tr><td>Furos da capa interna</td><td>30 / 100 / 170</td></tr>
+          <tr><td>Página</td><td>140 × 195, furos a 8</td></tr>
+          <tr><td>Furos da página</td><td>27,5 / 97,5 / 167,5</td></tr>
+          <tr><td>Argola</td><td>Ø30 ext. · Ø20 int.</td></tr>
+        </table>
+        <p class="hint mono">mm · Protótipo 2 · corte e vinco V02</p>
+      </div>
+    </details>
+  </aside>
+</div>
+
+<script>
+  window.__sommaWatch = setTimeout(function () {
+    if (window.__sommaStarted) return;
+    var l = document.getElementById('loading');
+    if (l) l.innerHTML = 'Não consegui iniciar o 3D.<br>Recarregue a página. Se continuar, me diga qual navegador você está usando.';
+  }, 15000);
+</script>
+<script type="application/json" id="somma-snapshot"><!--SNAPSHOT--></script>
+<!--APP--></script>

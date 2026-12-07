@@ -1,0 +1,15 @@
+{
+  "name": "somma-fichario-3d",
+  "version": "1.0.0",
+  "description": "Visualizador e mockup 3D do fichário modular Somma",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:debug": "node build.mjs --debug"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.2"
+  },
+  "private": true,
+  "type": "module"
+}
