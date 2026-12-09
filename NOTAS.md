@@ -97,11 +97,73 @@ Conforme as funções forem sendo renomeadas em `src/app.js`, as linhas saem daq
 
 ## Armadilhas
 
+Cada uma destas já custou tempo de verdade. Vale ler antes de mexer.
+
+### Estrutura do código
+
 - O código é **um módulo só**. A biblioteca e o aplicativo compartilham escopo:
   por isso dá para separar em dois arquivos e juntar de novo na ordem.
-- `preserveDrawingBuffer` está desligado. A imagem do canvas só pode ser lida
-  **no mesmo instante** do desenho, nunca depois.
 - Declarar duas vezes a mesma função no topo do módulo é erro de sintaxe. Para
   substituir uma função existente, usar `nome = function(){}`.
+- Uma substituição que começa com `let` logo depois de uma vírgula quebra tudo
+  (`Unexpected strict mode reserved word`). Pôr `void 0;` na frente resolve.
+- **Conferir com `node --check` antes de publicar.** Um erro de sintaxe no
+  arquivo gerado deixa a página completamente em branco, sem nenhuma pista.
+
+### O documento
+
+- `src/shell.html` **precisa** começar com `<meta charset="utf-8">`. Sem isso o
+  navegador lê o arquivo em Latin-1 e o código morre logo no começo com
+  `Invalid regular expression`, porque uma expressão de acentuação vira lixo.
+  No artefato isso não aparecia, porque o servidor de lá mandava o charset no
+  cabeçalho.
+
+### Three.js
+
+- `Box3.setFromObject` **ignora as instâncias de um InstancedMesh**. Medir o
+  chaveiro ou as argolas assim devolve um ponto, não uma caixa, e leva a
+  conclusões completamente erradas sobre onde a peça está.
+- `camera.clone()` **não atualiza** `matrixWorldInverse`. Chamar `project()` na
+  cópia devolve números sem sentido. Para medir enquadramento, usar a câmera de
+  verdade e fazer `cam.matrixWorldInverse.copy(cam.matrixWorld).invert()` na mão.
+- Argumentos são avaliados depois que o método roda. Isto está errado e sempre
+  dá zero:
+  ```js
+  cam.position.copy(alvo).addScaledVector(dir, cam.position.distanceTo(alvo) * k)
+  ```
+  Calcular a distância numa variável antes.
+- `preserveDrawingBuffer` está desligado. A imagem do canvas só pode ser lida
+  **no mesmo instante** do desenho, nunca depois.
+
+### Exportação
+
+- **Não redimensionar dentro do laço de quadros.** Trocar o tamanho do
+  renderizador, o mapa de sombra e a intensidade da luz a cada quadro foi o que
+  deixou o vídeo lento. Fazer isso uma vez antes do laço e desfazer depois.
 - O filtro de contraste e saturação é aplicado num segundo canvas, não no
-  renderizador. Isso custa caro em resolução alta.
+  renderizador. Isso custa caro em resolução alta e ainda está assim.
+- A taxa de bits do vídeo precisa acompanhar a resolução, senão a imagem sai
+  borrada em tamanho grande.
+
+### Ambiente
+
+- O proxy deste ambiente **bloqueia `claudeusercontent.com`**. Não dá para
+  baixar os arquivos do artefato por aqui; eles só saem pelo botão "Exportar
+  para o site", que roda no navegador.
+- GitHub Pages: `docs/.nojekyll` precisa existir, e `dados.json` vai com cache
+  de dez minutos. Página aparentemente desatualizada quase sempre é isso.
+
+### Erros de diagnóstico que já foram cometidos
+
+Registrados porque custaram caro e podem se repetir.
+
+- Foi afirmado que o furo do chaveiro estava no lado errado da lombada. **Não
+  estava.** A medição que levou a isso usava `Box3.setFromObject` num
+  InstancedMesh, e os modelos 3D nem tinham carregado no teste.
+- Foi afirmado que as artes somavam 23 MB. **Somavam 162 MB.** A contagem
+  pegava só o mapa `files` e ignorava os arquivos enviados separadamente.
+- Foi afirmado que o cache de arranque do artefato continha dados de teste.
+  **Sempre esteve vazio.**
+
+A lição comum às três: medir antes de afirmar, e desconfiar de uma medição que
+veio de um teste onde alguma coisa não carregou.
