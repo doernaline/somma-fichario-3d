@@ -12,7 +12,7 @@ const debug = process.argv.includes("--debug");
 
 const shell = src("shell.html");
 const snapshot = src("snapshot.json");
-const codigo = src("vendor/three-bundle.js") + "\n" + src("app.js");
+const codigo = src("vendor/three-bundle.js") + "\n" + src("app.js") + "\n" + src("exportar-site.js");
 
 // O código vai inline, dentro de <script type="module">. Um "</script>" no meio
 // fecharia a tag antes da hora, então ele é escapado.
