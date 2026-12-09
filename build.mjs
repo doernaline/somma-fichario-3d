@@ -34,8 +34,9 @@ const html = shell
   .replace("<!--SNAPSHOT-->", () => snapshot)
   .replace("<!--APP-->", () => `<script type="module">${saida}</script>`);
 
-mkdirSync(join(raiz, "dist"), { recursive: true });
-const destino = join(raiz, "dist", debug ? "index.debug.html" : "index.html");
+const pasta = debug ? "dist" : "docs";
+mkdirSync(join(raiz, pasta), { recursive: true });
+const destino = join(raiz, pasta, debug ? "index.debug.html" : "index.html");
 writeFileSync(destino, html);
 
 const kb = (n) => (n / 1024).toFixed(0) + " KB";

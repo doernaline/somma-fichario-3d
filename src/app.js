@@ -141,6 +141,8 @@ var st = {
     config: { ...Ps },
     loaded: { kits: !1, folhas: !1, config: !1 },
   },
+  // Cache de arranque. No artefato vem vazio e os dados chegam do banco; no
+  // site estático é preenchido a partir de dados.json (ver VC).
   ii = (() => {
     try {
       return JSON.parse(document.getElementById("somma-snapshot")?.textContent || "null");
@@ -4491,10 +4493,18 @@ async function VC() {
       Ce = null;
     }
   if (!Ce) {
+    // Sem o banco do artefato: ou a página roda como site estático, e aí os
+    // dados estão em dados.json ao lado dela, ou não há dados nenhum.
+    let proprio = !1;
+    if (!ii)
+      try {
+        let r = await fetch("dados.json", { cache: "no-cache" });
+        r.ok && ((ii = await r.json()), (proprio = !0));
+      } catch {}
     (Pg()
       ? Al(
           "ok",
-          window.__SOMMA_STANDALONE__
+          proprio || window.__SOMMA_STANDALONE__
             ? "Experimente \xE0 vontade: o que voc\xEA mudar fica s\xF3 nesta tela"
             : "Montagem publicada (s\xF3 visualiza\xE7\xE3o; o que voc\xEA mudar fica s\xF3 nesta tela)",
         )

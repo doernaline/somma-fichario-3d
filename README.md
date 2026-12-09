@@ -4,68 +4,82 @@ Visualizador e mockup 3D do fichário modular da Somma. Serve para montar o
 fichário com as peças reais, girar, abrir, e exportar imagem, sequência de
 quadros e vídeo para usar em material de divulgação.
 
-A página roda publicada como artefato no Claude, que é onde ficam o banco de
-dados (fichários salvos, pacotes de folhas, chaveiros, argolas, cenas) e os
-arquivos de arte. Este repositório guarda o **código**; o artefato continua
-sendo onde a ferramenta é usada.
+O site publicado sai da pasta `docs/`.
 
 ## Montar
 
 ```bash
 npm install
-npm run build          # gera dist/index.html, que é o arquivo publicado
+npm run build          # gera docs/index.html
 npm run build:debug    # gera dist/index.debug.html sem minificar, para investigar
 ```
 
 ## Como o projeto está organizado
 
-| arquivo | o que é |
+| caminho | o que é |
 |---|---|
-| `src/shell.html` | o documento: estrutura da página, CSS e o painel de controles. Já legível. |
-| `src/app.js` | o código do fichário: geometria, materiais, painel, exportação. ~8.300 linhas. |
-| `src/vendor/three-bundle.js` | a biblioteca 3D (three.js e três auxiliares). **Não editar.** |
-| `src/snapshot.json` | cache de arranque dos dados. É dado, não código (veja abaixo). |
-| `build.mjs` | junta tudo e gera `dist/index.html`. |
+| `src/shell.html` | o documento: estrutura da página, CSS e o painel de controles |
+| `src/app.js` | o código do fichário: geometria, materiais, painel, exportação |
+| `src/exportar-site.js` | o botão que tira as artes e os dados do artefato |
+| `src/vendor/three-bundle.js` | a biblioteca 3D. **Não editar.** |
+| `src/snapshot.json` | cache de arranque; fica vazio de propósito (veja abaixo) |
+| `build.mjs` | junta tudo e gera `docs/index.html` |
+| `docs/` | **o site**: a página, as artes, os modelos 3D e os dados |
 
 O `shell.html` tem dois marcadores que o build substitui: `<!--APP-->` recebe o
 código e `<!--SNAPSHOT-->` recebe o snapshot.
 
-## Sobre o snapshot
+## De onde vêm os dados
 
-`src/snapshot.json` é uma cópia dos dados usada só para a página abrir rápido.
-Assim que carrega, o aplicativo busca os dados de verdade no banco do artefato e
-substitui o que estiver ali. Se o snapshot estiver vazio, a página funciona
-igual, só demora um instante a mais para aparecer.
+O mesmo arquivo funciona nos dois lugares, sem configuração:
 
-Isso quer dizer que **esse arquivo não é a fonte dos seus fichários salvos**. Os
-dados de verdade vivem no artefato.
+- **No artefato do Claude**, existe um banco de dados. O código o encontra e lê
+  dali os fichários salvos, as capas, as folhas e os chaveiros.
+- **No site**, não existe banco. O código não acha nenhum, procura um
+  `dados.json` ao lado da página e usa esse. As alterações que você fizer valem
+  só até fechar a janela.
+
+`dados.json` traz um mapa `files` que aponta cada id de arte para o arquivo
+correspondente em `arte/` ou `modelos/`. A função `nn()` consulta esse mapa
+antes de procurar no banco, e é por isso que nada mais precisou ser adaptado.
+
+`src/snapshot.json` fica vazio: no artefato os dados vêm do banco, e no site
+vêm do `dados.json`.
+
+## As artes
+
+As imagens em `docs/arte/` estão reduzidas a 1600 px no maior lado, em WebP.
+Nesse tamanho ficam idênticas no mockup, que desenha a capa num espaço de
+poucos centímetros, e não servem para impressão. Isso é de propósito: o
+repositório é público e os arquivos de impressão não entram nele.
+
+Foi assim que 124 MB de PNG viraram 7 MB.
+
+Para atualizar as artes ou os dados, abra o fichário no artefato, vá na seção
+"Levar para fora do artefato" e clique em "Exportar para o site". Ele baixa
+tudo em partes; é só substituir o conteúdo de `docs/`.
 
 ## Estado da conversão
 
-O código-fonte original deste projeto se perdeu. O que existia era um único
-arquivo compactado de 1 MB, gerado por máquina. A recuperação está sendo feita
-por etapas:
+O código-fonte original se perdeu, e o que existia era um único arquivo
+compactado de 1 MB. A recuperação está sendo feita por etapas:
 
 - [x] separar documento, biblioteca, código e dados em arquivos próprios
-- [x] formatar o código do fichário (de uma linha para 8.300 legíveis)
+- [x] formatar o código do fichário
 - [x] montar o processo que gera o arquivo final, validado contra o publicado
+- [x] tirar as artes e os dados do artefato
+- [x] fazer a página funcionar sem o banco
 - [ ] dar nomes de verdade às funções (hoje `Oe`, `Vt`, `pe`, `Yo`…)
 - [ ] separar `app.js` em módulos por assunto
 - [ ] trocar a biblioteca embutida pela dependência oficial do three.js
 
-As três primeiras etapas já valem: dá para achar e ler qualquer trecho, e o
-histórico de cada mudança fica registrado. As três seguintes são melhorias de
-conforto, e podem ser feitas aos poucos, uma área por vez.
-
 Os nomes já identificados estão em [NOTAS.md](NOTAS.md).
 
-## Validação
+## Verificação
 
-O arquivo gerado foi comparado com o que está publicado hoje, renderizando o
-mesmo fichário fechado nos dois e comparando pixel a pixel: a maior diferença
-foi de 1 em 255 num canal de cor, que é arredondamento de ponto flutuante, não
-diferença de comportamento.
+Qualquer mudança deve ser conferida antes de publicar: abrir o arquivo gerado,
+ver que não há erro no console, e comparar o desenho com o anterior.
 
-Qualquer mudança no código deve ser verificada do mesmo jeito antes de publicar:
-abrir o arquivo gerado, conferir que não há erro no console, e comparar o
-desenho com o anterior.
+O site foi testado servindo `docs/` e conferindo que os 12 kits, 27 folhas, 12
+pacotes, 15 chaveiros, 15 fichários salvos e 8 cenas carregam do `dados.json`,
+sem nenhuma requisição falhando.
